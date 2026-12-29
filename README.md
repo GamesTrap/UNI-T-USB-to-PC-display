@@ -1,2 +1,15 @@
-# UT61E-USB-to-PC-display-
-UNI-T UT61E and E+ USB to PC display that support both COM and USB connection for new cables
+# UT61E Display
+
+Shows live readings from a UNI-T UT61E multimeter in a window for OBS. Not for the UT61E+, which uses a different protocol.
+
+- `build.sh` builds `build/UT61E-Display.exe` on Linux with `g++-mingw-w64-i686`.
+- `src/decoder.h` decodes meter packets, `src/link.h` reads the cable, `src/main.cpp` is the window.
+- `tests/` holds the decoder tests and the simulated meter and USB cable. `test_decoder.py` compares against
+  `es51922.py` from https://github.com/pklaus/ut61e_python, which is not included.
+
+Settings are kept in `config.ini` next to the program.
+Cables: UNI-T USB (WCH CH9325 / Hoitek HE2325U, CP2110, or CH9329), or any COM port with an RS232 cable (19200 baud, 7O1).
+In REL mode the meter sends the actual value, not the difference shown on its screen.
+
+`src/web.h` serves the overlay at http://127.0.0.1:6161/ (`/meter` and `/graph` show one panel) for an OBS Browser source.
+It listens on this computer only. `tests/web_test.js` opens those pages in Chromium.
