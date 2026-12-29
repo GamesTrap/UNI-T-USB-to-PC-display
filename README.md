@@ -7,7 +7,7 @@ Shows live readings from a UNI-T UT61E multimeter in a window for OBS. Not for t
 - `tests/` holds the decoder tests and the simulated meter and USB cable. `test_decoder.py` compares against
   `es51922.py` from https://github.com/pklaus/ut61e_python, which is not included.
 
-Settings are kept in `config.ini` next to the program.
+Settings are kept in `Uni-T config.ini` next to the program. `Help` shows the version and switches `cable-log.txt` on (off by default).
 Cables: UNI-T USB (WCH CH9325 / Hoitek HE2325U, CP2110, or CH9329), or any COM port with an RS232 cable (19200 baud, 7O1).
 In REL mode the meter sends the actual value, not the difference shown on its screen.
 
