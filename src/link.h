@@ -6,15 +6,18 @@
 extern "C" {
 #include <hidsdi.h>
 }
+#include <atomic>
 #include <memory>
 #include <string>
 #include <vector>
 #include "decoder.h"
 
+#define APP_VERSION "1.4"
+
 enum { WM_READING = WM_APP + 1, WM_LINK };
 enum LinkState { LINK_OFF, LINK_OPENING, LINK_NOT_FOUND, LINK_BUSY, LINK_WAITING, LINK_UNREADABLE, LINK_OK };
 
-static const wchar_t HID_PORT[] = L"USB-HID"; // name used in config.ini for the USB cable
+static const wchar_t HID_PORT[] = L"USB-HID"; // name used in the settings file for the USB cable
 
 enum CableType { CH9325, CP2110, CH9329 };
 struct HidCable { std::wstring path; CableType type; };
@@ -40,7 +43,8 @@ inline std::vector<HidCable> findHidCables() {
     return out;
 }
 
-// Written next to the program when a cable is found but gives no readings.
+// Written next to the program when a cable is found but gives no readings, if switched on in the Help menu.
+static std::atomic<bool> cableLogOn{false};
 inline void writeCableLog(const std::string& text) {
     std::vector<wchar_t> p(32768);
     GetModuleFileNameW(NULL, p.data(), (DWORD)p.size());
@@ -112,7 +116,7 @@ class Link {
             if (t - last <= 5000) return; // some capacitance readings take seconds
             const LinkState now = t - lastByte < 1500 ? LINK_UNREADABLE : LINK_WAITING;
             if (shown != now) report(s, shown = now);
-            if (!saved && t - start > 8000 && !info.empty()) { saved = true; writeCableLog(info + log); }
+            if (cableLogOn && !saved && t - start > 8000 && !info.empty()) { saved = true; writeCableLog(info + log); }
         }
     };
 
@@ -214,7 +218,7 @@ class Link {
         {
             wchar_t name[128] = {};
             HidD_GetProductString(h, name, sizeof name - 2);
-            sink.info = "UT61E Display 1.3 cable log\r\ndevice: ";
+            sink.info = "UT61E Display " APP_VERSION " cable log\r\ndevice: ";
             for (wchar_t ch : c.path.substr(0, c.path.find(L'#', 9))) sink.info += ch < 128 ? (char)ch : '?';
             sink.info += "\r\nname: ";
             for (const wchar_t* p = name; *p; p++) sink.info += *p < 128 ? (char)*p : '?';

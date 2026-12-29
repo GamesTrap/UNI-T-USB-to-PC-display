@@ -15,8 +15,8 @@ using namespace Gdiplus;
 enum { WM_PRESENT = WM_APP + 20 };
 enum {
     ID_GRAPH = 100, ID_TOPMOST, ID_CLEAN, ID_CLEARGRAPH, ID_TEXTCOLOR, ID_BACKCOLOR, ID_DARK, ID_GREEN,
-    ID_REMPOS, ID_AUTOCON, ID_REMGRAPH, ID_DISCONNECT, ID_NOPORTS, ID_EXIT, ID_ABOUT,
-    ID_GRAPHCOLOR, ID_COPYBOTH, ID_COPYMETER, ID_COPYGRAPH,
+    ID_REMPOS, ID_AUTOCON, ID_REMGRAPH, ID_DISCONNECT, ID_NOPORTS, ID_EXIT, ID_VERSION, ID_LOG,
+    ID_GRAPHCOLOR,
     ID_SPAN = 200, ID_TRANS = 220, ID_OUTLINE = 240, ID_PORT = 300, TIMER_FRAME = 1, TIMER_SCAN
 };
 static const int SPANS[] = {5, 10, 30, 60, 300, 900};
@@ -57,11 +57,29 @@ struct Config {
         wsprintfW(b, L"#%02X%02X%02X", GetRValue(c), GetGValue(c), GetBValue(c));
         return b;
     }
+    static bool has(const std::wstring& f, const wchar_t* s, const wchar_t* k) {
+        wchar_t b[8];
+        GetPrivateProfileStringW(s, k, L"\x1", b, 8, f.c_str());
+        return b[0] != 1;
+    }
+    // Up to version 1.3 the settings were in config.ini, a name the Siglent scope program used too.
+    // Take them over only if they are ours; the old file stays as it is.
+    void importOld(const std::wstring& old) {
+        if (!has(old, L"Connection", L"LastPort") || !CopyFileW(old.c_str(), file.c_str(), TRUE)) return;
+        if (!has(old, L"Connection", L"LastDevice")) return;
+        // Both programs wrote to it: drop everything that may be the scope's
+        auto drop = [&](const wchar_t* s, const wchar_t* k) { WritePrivateProfileStringW(s, k, NULL, file.c_str()); };
+        drop(L"Window", NULL); drop(L"OBS", NULL);
+        for (auto k : {L"LastDevice", L"Address", L"RefreshEveryMs", L"AutoConnect"}) drop(L"Connection", k);
+        for (auto k : {L"Panel", L"BackColor", L"FrameColor", L"Transparency", L"Outline"}) drop(L"Display", k);
+    }
     void load() {
         std::vector<wchar_t> p(32768);
         GetModuleFileNameW(NULL, p.data(), (DWORD)p.size());
         file = p.data();
-        file = file.substr(0, file.find_last_of(L'\\') + 1) + L"config.ini";
+        const std::wstring dir = file.substr(0, file.find_last_of(L'\\') + 1);
+        file = dir + L"Uni-T config.ini";
+        if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) importOld(dir + L"config.ini");
         wchar_t b[64];
         GetPrivateProfileStringW(L"Connection", L"LastPort", L"", b, 64, file.c_str());
         port = b;
@@ -83,6 +101,7 @@ struct Config {
         transparency = max(0, min(100, num(L"Display", L"Transparency", 50)));
         outline = max(0, min(2, num(L"Display", L"TextOutline", 1)));
         webPort = num(L"OBS", L"Port", 6161);
+        cableLogOn = num(L"Log", L"CableLog", 0) != 0;
     }
     void save() {
         put(L"Connection", L"LastPort", port);
@@ -103,6 +122,7 @@ struct Config {
         put(L"Display", L"Transparency", transparency);
         put(L"Display", L"TextOutline", outline);
         put(L"OBS", L"Port", webPort);
+        put(L"Log", L"CableLog", cableLogOn);
     }
 };
 
@@ -224,7 +244,7 @@ static std::wstring statusText() {
         case LINK_NOT_FOUND: return p + L" not found, retrying...";
         case LINK_BUSY: return p + L" is in use by another program";
         case LINK_WAITING: return L"No data on " + p + L". Is the meter on?";
-        case LINK_UNREADABLE: return L"Cable data not readable, see cable-log.txt";
+        case LINK_UNREADABLE: return cableLogOn ? L"Cable data not readable, see cable-log.txt" : L"Cable data not readable (Help menu: log)";
         case LINK_OK: return L"";
         default: return cfg.port.empty() ? L"Plug in the USB cable or right-click to pick a port" : L"Disconnected";
     }
@@ -631,7 +651,7 @@ static void buildMenu() {
     AppendMenuW(view, MF_STRING, ID_CLEAN, L"&Hide title bar and menu\tF11");
     AppendMenuW(view, MF_STRING, ID_TOPMOST, L"Always on &top\tT");
     AppendMenuW(view, MF_SEPARATOR, 0, NULL);
-    HMENU trans = CreatePopupMenu(), outl = CreatePopupMenu(), obs = CreatePopupMenu();
+    HMENU trans = CreatePopupMenu(), outl = CreatePopupMenu(), help = CreatePopupMenu();
     for (int i = 0; i < 5; i++) AppendMenuW(trans, MF_STRING, ID_TRANS + i, TRANS_NAMES[i]);
     for (int i = 0; i < 3; i++) AppendMenuW(outl, MF_STRING, ID_OUTLINE + i, OUTLINE_NAMES[i]);
     AppendMenuW(view, MF_POPUP, (UINT_PTR)trans, L"Background trans&parency");
@@ -647,10 +667,10 @@ static void buildMenu() {
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)portMenu, L"&Connection");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)view, L"&View");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)opt, L"&Options");
-    AppendMenuW(obs, MF_STRING, ID_COPYBOTH, L"Copy address: &meter and graph");
-    AppendMenuW(obs, MF_STRING, ID_COPYMETER, L"Copy address: meter &only");
-    AppendMenuW(obs, MF_STRING, ID_COPYGRAPH, L"Copy address: &graph only");
-    AppendMenuW(menu, MF_POPUP, (UINT_PTR)obs, L"O&BS");
+    AppendMenuW(help, MF_STRING, ID_VERSION, L"UT61E Display, version " TEXT(APP_VERSION));
+    AppendMenuW(help, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(help, MF_STRING, ID_LOG, L"Write cable-log.txt when the cable has &problems");
+    AppendMenuW(menu, MF_POPUP, (UINT_PTR)help, L"&Help");
 }
 static void refreshMenu() {
     while (DeleteMenu(portMenu, 0, MF_BYPOSITION)) {}
@@ -667,34 +687,18 @@ static void refreshMenu() {
     AppendMenuW(portMenu, MF_STRING, ID_EXIT, L"E&xit");
     auto check = [](int id, bool on) { CheckMenuItem(menu, id, on ? MF_CHECKED : MF_UNCHECKED); };
     check(ID_GRAPH, cfg.graph); check(ID_TOPMOST, cfg.topmost); check(ID_CLEAN, cfg.clean);
-    check(ID_REMPOS, cfg.rememberPos); check(ID_AUTOCON, cfg.autoConnect); check(ID_REMGRAPH, cfg.rememberGraph);
+    check(ID_REMPOS, cfg.rememberPos); check(ID_LOG, cableLogOn); check(ID_AUTOCON, cfg.autoConnect); check(ID_REMGRAPH, cfg.rememberGraph);
     for (int i = 0; i < 5; i++) check(ID_TRANS + i, cfg.transparency == TRANS[i]);
     for (int i = 0; i < 3; i++) check(ID_OUTLINE + i, cfg.outline == i);
     for (int i = 0; i < NSPANS; i++) check(ID_SPAN + i, cfg.span == SPANS[i]);
 }
 static void contextMenu(int x, int y) {
     HMENU m = CreatePopupMenu();
-    static const wchar_t* const names[] = {L"&Connection", L"&View", L"&Options", L"O&BS"};
+    static const wchar_t* const names[] = {L"&Connection", L"&View", L"&Options", L"&Help"};
     for (int i = 0; i < 4; i++) AppendMenuW(m, MF_POPUP, (UINT_PTR)GetSubMenu(menu, i), names[i]);
     TrackPopupMenu(m, TPM_RIGHTBUTTON, x, y, 0, wnd, NULL);
     for (int i = 0; i < 4; i++) RemoveMenu(m, 0, MF_BYPOSITION); // the submenus belong to the menu bar
     DestroyMenu(m);
-}
-
-static void copyAddress(const wchar_t* path) {
-    if (!web.port) {
-        MessageBoxW(wnd, (L"The OBS address is not available, because port " + std::to_wstring(cfg.webPort) +
-            L" is in use.\n\nClose other copies of this program, or change Port under [OBS] in config.ini and start it again.").c_str(), APP, MB_ICONWARNING);
-        return;
-    }
-    const std::wstring u = L"http://127.0.0.1:" + std::to_wstring(web.port) + path;
-    if (!OpenClipboard(wnd)) return;
-    EmptyClipboard();
-    HGLOBAL m = GlobalAlloc(GMEM_MOVEABLE, (u.size() + 1) * 2);
-    memcpy(GlobalLock(m), u.c_str(), (u.size() + 1) * 2);
-    GlobalUnlock(m);
-    if (!SetClipboardData(CF_UNICODETEXT, m)) GlobalFree(m);
-    CloseClipboard();
 }
 
 static void command(int id) {
@@ -710,11 +714,9 @@ static void command(int id) {
         case ID_TEXTCOLOR: if (!pickColor(cfg.text)) return; break;
         case ID_BACKCOLOR: if (!pickColor(cfg.back)) return; break;
         case ID_GRAPHCOLOR: if (!pickColor(cfg.trace)) return; break;
-        case ID_COPYBOTH: copyAddress(L"/"); return;
-        case ID_COPYMETER: copyAddress(L"/meter"); return;
-        case ID_COPYGRAPH: copyAddress(L"/graph"); return;
         case ID_DARK: cfg.text = RGB(120, 255, 180); cfg.back = RGB(14, 17, 22); cfg.trace = RGB(63, 169, 245); break;
         case ID_GREEN: cfg.text = RGB(255, 255, 255); cfg.back = RGB(0, 255, 0); cfg.transparency = 0; break; // for a chroma key
+        case ID_LOG: cableLogOn = !cableLogOn; break;
         case ID_REMPOS: cfg.rememberPos = !cfg.rememberPos; break;
         case ID_AUTOCON: cfg.autoConnect = !cfg.autoConnect; break;
         case ID_REMGRAPH: cfg.rememberGraph = !cfg.rememberGraph; break;
