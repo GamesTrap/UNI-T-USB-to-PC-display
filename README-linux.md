@@ -1,6 +1,6 @@
 # Uni-T Display for Linux (uni-t-display)
 
-Same program as the Windows build (UT61E meter, live display, graph, OBS overlay), written with Qt 6 (Widgets, drawn with QPainter).
+Same program as the Windows build (UT61E and UT161E/UT61E+ meters, live display, graph, OBS overlay), written with Qt 6 (Widgets, drawn with QPainter).
 The decoder (`src/decoder.h`) is shared; the Linux code is in `src/linux/`.
 
 ## Build
@@ -34,4 +34,4 @@ Right-click for the menu (same as the menu bar). Keys: `G` graph, `C` clear grap
 ## Not tested
 
 Built and run against a simulated meter on a pseudo terminal; the window (menus, hiding the title bar) and the overlay pages were checked on X11/XWayland. The hidraw code for the real cables
-(feature reports, report layout) mirrors the Windows code but has not been tried with hardware.
+(feature reports, report layout, the UT161E settings) mirrors the Windows code but has not been tried with hardware.
