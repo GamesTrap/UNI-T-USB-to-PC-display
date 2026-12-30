@@ -31,7 +31,7 @@ The window uses the Fusion style so the menus stay readable on any desktop theme
 Right-click for the menu (same as the menu bar). Keys: `G` graph, `C` clear graph, `T` always on top, `F11` / double-click hide the title bar
 (the window is then see-through if your desktop has a compositor; drag anywhere to move, drag the edges to resize), `Esc` leaves that mode.
 
-## Not tested
+## Hardware status
 
-Built and run against a simulated meter on a pseudo terminal; the window (menus, hiding the title bar) and the overlay pages were checked on X11/XWayland. The hidraw code for the real cables
-(feature reports, report layout, the UT161E settings) mirrors the Windows code but has not been tried with hardware.
+The UT161E is confirmed working with its included USB cable. Everything else (the UT61E, the UT61E+, the other cables) has only been
+run against a simulated meter on a pseudo terminal; the window (menus, hiding the title bar) and the overlay pages were checked on X11/XWayland.
