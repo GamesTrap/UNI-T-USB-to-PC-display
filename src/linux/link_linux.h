@@ -243,7 +243,7 @@ private:
         if (!ok) { close(fd); return LINK_BUSY; }
 
         Sink sink(*this, s);
-        sink.info = "UT61E Display " APP_VERSION " cable log\ndevice: " + c.path + "\ntype: " +
+        sink.info = "Uni-T Display " APP_VERSION " cable log\ndevice: " + c.path + "\ntype: " +
                     (c.type == CP2110 ? "CP2110" : c.type == CH9329 ? "CH9329" : "CH9325") + "\nreports:\n";
 
         pollfd p[2] = {{fd, POLLIN, 0}, {s.stop, POLLIN, 0}};

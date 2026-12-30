@@ -1,4 +1,4 @@
-# UT61E Display for Linux
+# Uni-T Display for Linux (uni-t-display)
 
 Same program as the Windows build (UT61E and UT161E/UT61E+ meters, live display, graph, OBS overlay), written with Qt 6 (Widgets, drawn with QPainter).
 The decoder (`src/decoder.h`) is shared; the Linux code is in `src/linux/`.
@@ -6,15 +6,16 @@ The decoder (`src/decoder.h`) is shared; the Linux code is in `src/linux/`.
 ## Build
 
     sudo apt install g++ pkg-config qt6-base-dev      # or the equivalent on your distribution
-    ./build-linux.sh                                  # writes build-linux/ut61e-display
+    ./build-linux.sh                                  # writes build-linux/uni-t-display
 
 ## Run
 
-    build-linux/ut61e-display                  # window + overlay
-    build-linux/ut61e-display --headless       # no window, only the overlay server
-    build-linux/ut61e-display --connect /dev/ttyUSB0   # or --connect USB-HID
+    build-linux/uni-t-display                  # window + overlay
+    build-linux/uni-t-display --headless       # no window, only the overlay server
+    build-linux/uni-t-display --connect /dev/ttyUSB0   # or --connect USB-HID
 
-Settings are kept in `~/.config/ut61e-display/Uni-T config.ini` (same keys as on Windows), the cable log in `cable-log.txt` next to it.
+Settings are kept in `~/.config/uni-t-display/Uni-T config.ini` (same keys as on Windows), the cable log in `cable-log.txt` next to it.
+`Help` > `Supported Uni-T devices...` lists the meters and cables the program handles.
 The overlay is at http://127.0.0.1:6161/ (`/meter` and `/graph` show one panel) for an OBS Browser source. Without a display the program
 starts without a window (Qt's `offscreen` platform), so it also runs over SSH or as a service.
 The window uses the Fusion style so the menus stay readable on any desktop theme. Dragging uses the window manager's move/resize, so it also works on Wayland.

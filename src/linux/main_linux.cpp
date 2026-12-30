@@ -1,4 +1,4 @@
-// UT61E Display for Linux: shows live readings of a UNI-T UT61E / UT161E multimeter for streaming.
+// Uni-T Display for Linux: shows live readings of a UNI-T UT61E / UT161E multimeter for streaming.
 // Qt window drawn with QPainter; the OBS overlay is served on http://127.0.0.1:6161/ like in the Windows build.
 // Without a display (or with --headless) only the overlay server runs.
 #include <QApplication>
@@ -31,7 +31,7 @@ using std::min; using std::max;
 
 enum {
     ID_GRAPH = 100, ID_TOPMOST, ID_CLEAN, ID_CLEARGRAPH, ID_TEXTCOLOR, ID_BACKCOLOR, ID_DARK, ID_GREEN,
-    ID_REMPOS, ID_AUTOCON, ID_REMGRAPH, ID_DISCONNECT, ID_EXIT, ID_VERSION, ID_LOG, ID_GRAPHCOLOR,
+    ID_REMPOS, ID_AUTOCON, ID_REMGRAPH, ID_DISCONNECT, ID_EXIT, ID_VERSION, ID_LOG, ID_GRAPHCOLOR, ID_DEVICES,
     ID_SPAN = 200, ID_TRANS = 220, ID_OUTLINE = 240
 };
 static const int SPANS[] = {5, 10, 30, 60, 300, 900};
@@ -40,7 +40,18 @@ static const wchar_t* const SPAN_NAMES[] = {L"5 seconds", L"10 seconds", L"30 se
 static const int TRANS[] = {0, 25, 50, 75, 100};
 static const char* const TRANS_NAMES[] = {"0% (solid)", "25%", "50%", "75%", "100% (no background)"};
 static const char* const OUTLINE_NAMES[] = {"Off", "Thin", "Thick"};
-static const char APP[] = "UT61E Display";
+static const char APP[] = "Uni-T Display";
+static const char DEVICES_TEXT[] =
+    "Meters\n"
+    "  UNI-T UT61E   (ES51922 protocol)\n"
+    "  UNI-T UT161E   (newer protocol, as the UT61E+; not yet tried on a real meter)\n"
+    "  UNI-T UT61E+   (newer protocol)\n"
+    "\n"
+    "Cables\n"
+    "  WCH CH9325 / Hoitek HE2325U   (USB 1a86:e008, 04fa:2490)\n"
+    "  Silicon Labs CP2110   (USB 10c4:ea80)\n"
+    "  WCH CH9329   (USB 1a86:e429)\n"
+    "  RS232 or USB serial adapter   (/dev/ttyUSB*, /dev/ttyACM*)\n";
 
 typedef unsigned Rgb; // 0xRRGGBB
 static inline int R(Rgb c) { return c >> 16 & 255; }
@@ -66,7 +77,7 @@ struct Config {
     }
     static QString hex(Rgb c) { return col(c).name(QColor::HexRgb).toUpper(); }
     void load() {
-        dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/ut61e-display";
+        dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/uni-t-display";
         file = dir + "/Uni-T config.ini";
         cableLogPath = (dir + "/cable-log.txt").toStdString();
         QSettings s(file, QSettings::IniFormat);
@@ -655,8 +666,14 @@ static void command(int id) {
         case ID_REMGRAPH: cfg.rememberGraph = !cfg.rememberGraph; break;
         case ID_DISCONNECT: link_.shutdown(); setState(LINK_OFF); return;
         case ID_EXIT: if (win) win->capturePos(); cfg.save(); qApp->quit(); return;
+        case ID_DEVICES: {
+            QMessageBox box(QMessageBox::Information, "Supported Uni-T devices", DEVICES_TEXT, QMessageBox::Ok, win);
+            box.setTextFormat(Qt::PlainText);
+            box.exec();
+            return;
+        }
         case ID_VERSION:
-            QMessageBox::information(win, APP, QString("UT61E Display, version %1\nOBS overlay: http://127.0.0.1:%2/").arg(APP_VERSION).arg(cfg.webPort));
+            QMessageBox::information(win, APP, QString("Uni-T Display, version %1\nOBS overlay: http://127.0.0.1:%2/").arg(APP_VERSION).arg(cfg.webPort));
             return;
         default: return;
     }
@@ -730,7 +747,8 @@ static void buildMenus(Main* w, MeterView* d) {
     addAct(opt, "Remember window &position", ID_REMPOS, true);
     addAct(opt, "&Auto-connect to last port", ID_AUTOCON, true);
     addAct(opt, "Remember &graph on/off", ID_REMGRAPH, true);
-    addAct(help, "UT61E Display, version " APP_VERSION, ID_VERSION);
+    addAct(help, "Uni-T Display, version " APP_VERSION, ID_VERSION);
+    addAct(help, "&Supported Uni-T devices...", ID_DEVICES);
     help->addSeparator();
     addAct(help, "Write cable-log.txt when the cable has &problems", ID_LOG, true);
     for (QMenu* m : {conn, view, opt, help}) {
@@ -781,7 +799,7 @@ int main(int argc, char** argv) {
         if (a == "--headless") headless = true;
         else if (a == "--connect" && i + 1 < argc) connect = argv[++i];
         else {
-            printf("UT61E Display %s\n  --headless        no window, only the OBS overlay server\n"
+            printf("Uni-T Display %s\n  --headless        no window, only the OBS overlay server\n"
                    "  --connect PORT    connect to PORT (a device such as /dev/ttyUSB0, or %s) instead of the saved one\n",
                    APP_VERSION, HID_PORT);
             return a == "--help" || a == "-h" ? 0 : 1;
