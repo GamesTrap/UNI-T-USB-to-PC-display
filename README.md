@@ -9,6 +9,8 @@ Shows live readings from a UNI-T UT61E or UT161E (and possibly UT61E+) multimete
 - `tests/` holds the decoder tests and the simulated meter and USB cable. `test_decoder.py` compares against
   `es51922.py` from https://github.com/pklaus/ut61e_python, which is not included.
 
+`Options` > `Maximum reading rate` caps how often a UT161E / UT61E+ is asked for a reading; the real rate is lower, the title bar shows it. The plain UT61E sends by itself, so the setting does nothing for it.
+
 Settings are kept in `Uni-T config.ini` next to the program. `Help` shows the version and switches `cable-log.txt` on (off by default).
 Cables: UNI-T USB (WCH CH9325 / Hoitek HE2325U, CP2110, or CH9329), or any COM port with an RS232 cable (19200 baud, 7O1).
 In REL mode the meter sends the actual value, not the difference shown on its screen.
