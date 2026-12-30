@@ -44,7 +44,7 @@ static const char APP[] = "Uni-T Display";
 static const char DEVICES_TEXT[] =
     "Meters\n"
     "  UNI-T UT61E   (ES51922 protocol)\n"
-    "  UNI-T UT161E   (newer protocol, as the UT61E+; works with the included USB cable)\n"
+    "  UNI-T UT161E   (newer protocol, as the UT61E+; works on Linux with the included USB cable)\n"
     "  UNI-T UT61E+   (newer protocol)\n"
     "\n"
     "Cables\n"

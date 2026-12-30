@@ -33,5 +33,6 @@ Right-click for the menu (same as the menu bar). Keys: `G` graph, `C` clear grap
 
 ## Hardware status
 
-The UT161E is confirmed working with its included USB cable. Everything else (the UT61E, the UT61E+, the other cables) has only been
-run against a simulated meter on a pseudo terminal; the window (menus, hiding the title bar) and the overlay pages were checked on X11/XWayland.
+The UT161E is confirmed working on Linux with its included USB cable (CP2110, via hidraw). Everything else (the UT61E, the UT61E+, the other cables)
+has only been run against a simulated meter on a pseudo terminal; the window (menus, hiding the title bar) and the overlay pages were checked on X11/XWayland.
+The Windows build's UT161E changes (`src/link.h`) are not tested on Windows.
