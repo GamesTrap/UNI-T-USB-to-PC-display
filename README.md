@@ -14,5 +14,6 @@ Cables: UNI-T USB (WCH CH9325 / Hoitek HE2325U, CP2110, or CH9329), or any COM p
 In REL mode the meter sends the actual value, not the difference shown on its screen.
 
 `src/web.h` serves the overlay at http://127.0.0.1:6161/ (`/meter` and `/graph` show one panel) for an OBS Browser source.
+The port can be changed in `Options` > `OBS web port...` (saved as `Port` under `[OBS]`); it takes effect at once, and the old address stops answering.
 It listens on this computer only. `tests/web_test.js` opens those pages in Chromium.
 ![Alt text describing the screenshot](preview.jpg)

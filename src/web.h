@@ -4,6 +4,8 @@
 #pragma once
 #include <winsock2.h>
 #include <windows.h>
+#include <atomic>
+#include <memory>
 #include <string>
 #include <vector>
 #include "web_page.h"
@@ -19,9 +21,11 @@ struct RenderJob {
 };
 
 class WebServer {
-    struct Conn { SOCKET s; HWND wnd; int port; };
+    struct Conn { SOCKET s; HWND wnd; int port; WebServer* w; int gen; };
+    struct Listener { WebServer* w; SOCKET s; int gen; };
     SOCKET ls = INVALID_SOCKET;
     HWND wnd = NULL;
+    std::atomic<int> gen{0}; // goes up when the server stops, so connections to the old port end
 
     static bool sendAll(SOCKET s, const char* p, size_t n) {
         while (n) {
@@ -55,6 +59,7 @@ class WebServer {
                 if (k <= 0) { closesocket(c.s); return 0; }
                 in.append(b, k);
             }
+            if (c.gen != c.w->gen) { closesocket(c.s); return 0; }
             std::string head = in.substr(0, e + 2);
             in.erase(0, e + 4);
             const size_t sp = head.find(' '), sp2 = head.find(' ', sp + 1);
@@ -84,13 +89,14 @@ class WebServer {
         }
     }
     static DWORD WINAPI accept_(LPVOID a) {
-        WebServer& w = *(WebServer*)a;
+        std::unique_ptr<Listener> l((Listener*)a);
+        WebServer& w = *l->w;
         for (;;) {
-            SOCKET s = accept(w.ls, NULL, NULL);
-            if (s == INVALID_SOCKET) return 0;
+            SOCKET s = accept(l->s, NULL, NULL);
+            if (s == INVALID_SOCKET) return 0; // stop() closed the listening socket
             BOOL one = TRUE;
             setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (char*)&one, sizeof one);
-            Conn* c = new Conn{s, w.wnd, w.port};
+            Conn* c = new Conn{s, w.wnd, w.port, &w, l->gen};
             HANDLE t = CreateThread(NULL, 0, serve, c, 0, NULL);
             if (t) CloseHandle(t); else { closesocket(s); delete c; }
         }
@@ -105,10 +111,18 @@ public:
         setsockopt(ls, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (char*)&one, sizeof one);
         sockaddr_in a = {};
         a.sin_family = AF_INET; a.sin_port = htons((u_short)p); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        if (bind(ls, (sockaddr*)&a, sizeof a) || listen(ls, 16)) { closesocket(ls); return false; }
+        if (bind(ls, (sockaddr*)&a, sizeof a) || listen(ls, 16)) { closesocket(ls); ls = INVALID_SOCKET; return false; }
         wnd = h; port = p;
-        HANDLE t = CreateThread(NULL, 0, accept_, this, 0, NULL);
-        if (t) CloseHandle(t);
+        Listener* l = new Listener{this, ls, gen};
+        HANDLE t = CreateThread(NULL, 0, accept_, l, 0, NULL);
+        if (t) CloseHandle(t); else delete l;
         return true;
+    }
+    // Closes the port; pages already open on it stop at their next request
+    void stop() {
+        if (ls != INVALID_SOCKET) closesocket(ls);
+        ls = INVALID_SOCKET;
+        port = 0;
+        gen++;
     }
 };

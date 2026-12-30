@@ -16,7 +16,7 @@ enum { WM_PRESENT = WM_APP + 20 };
 enum {
     ID_GRAPH = 100, ID_TOPMOST, ID_CLEAN, ID_CLEARGRAPH, ID_TEXTCOLOR, ID_BACKCOLOR, ID_DARK, ID_GREEN,
     ID_REMPOS, ID_AUTOCON, ID_REMGRAPH, ID_DISCONNECT, ID_NOPORTS, ID_EXIT, ID_VERSION, ID_LOG,
-    ID_GRAPHCOLOR,
+    ID_GRAPHCOLOR, ID_WEBPORT,
     ID_SPAN = 200, ID_TRANS = 220, ID_OUTLINE = 240, ID_PORT = 300, TIMER_FRAME = 1, TIMER_SCAN
 };
 static const int SPANS[] = {5, 10, 30, 60, 300, 900};
@@ -664,6 +664,8 @@ static void buildMenu() {
     AppendMenuW(opt, MF_STRING, ID_REMPOS, L"Remember window &position");
     AppendMenuW(opt, MF_STRING, ID_AUTOCON, L"&Auto-connect to last port");
     AppendMenuW(opt, MF_STRING, ID_REMGRAPH, L"Remember &graph on/off");
+    AppendMenuW(opt, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(opt, MF_STRING, ID_WEBPORT, L"OBS &web port...");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)portMenu, L"&Connection");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)view, L"&View");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)opt, L"&Options");
@@ -701,6 +703,65 @@ static void contextMenu(int x, int y) {
     DestroyMenu(m);
 }
 
+// Small dialog (built in memory, so no resource file is needed) asking for the web port. Returns 0 if cancelled.
+enum { IDC_WEBPORT = 101 };
+static INT_PTR CALLBACK webPortProc(HWND h, UINT m, WPARAM w, LPARAM) {
+    switch (m) {
+        case WM_INITDIALOG:
+            SendDlgItemMessageW(h, IDC_WEBPORT, EM_LIMITTEXT, 5, 0);
+            SetDlgItemInt(h, IDC_WEBPORT, cfg.webPort, FALSE);
+            SendDlgItemMessageW(h, IDC_WEBPORT, EM_SETSEL, 0, -1);
+            SetFocus(GetDlgItem(h, IDC_WEBPORT));
+            return FALSE; // the focus is set here
+        case WM_COMMAND:
+            if (LOWORD(w) == IDOK) {
+                BOOL ok;
+                const UINT v = GetDlgItemInt(h, IDC_WEBPORT, &ok, FALSE);
+                if (!ok || v < 1024 || v > 65535) {
+                    MessageBoxW(h, L"Enter a port between 1024 and 65535.", APP, MB_ICONWARNING);
+                    SetFocus(GetDlgItem(h, IDC_WEBPORT));
+                } else EndDialog(h, v);
+                return TRUE;
+            }
+            if (LOWORD(w) == IDCANCEL) { EndDialog(h, 0); return TRUE; }
+            return FALSE;
+    }
+    return FALSE;
+}
+static int askWebPort() {
+    std::vector<WORD> d;
+    auto w16 = [&](WORD x) { d.push_back(x); };
+    auto w32 = [&](DWORD x) { w16(LOWORD(x)); w16(HIWORD(x)); };
+    auto str = [&](const wchar_t* t) { while (*t) w16(*t++); w16(0); };
+    auto item = [&](DWORD style, short x, short y, short cx, short cy, WORD id, WORD cls, const wchar_t* text) {
+        if (d.size() & 1) w16(0); // items start on a DWORD boundary
+        w32(style | WS_CHILD | WS_VISIBLE); w32(0);
+        w16(x); w16(y); w16(cx); w16(cy); w16(id);
+        w16(0xFFFF); w16(cls); str(text); w16(0);
+    };
+    w32(DS_MODALFRAME | DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU); w32(0);
+    w16(4); w16(0); w16(0); w16(214); w16(66); // 4 items, position, size (dialog units)
+    w16(0); w16(0); str(L"OBS web port");     // no menu, default class, title
+    w16(9); str(L"Segoe UI");
+    item(SS_LEFT, 8, 8, 198, 10, (WORD)-1, 0x0082, L"Port of the page for the OBS Browser source:");
+    item(WS_TABSTOP | WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL, 8, 22, 60, 14, IDC_WEBPORT, 0x0081, L"");
+    item(WS_TABSTOP | BS_DEFPUSHBUTTON, 92, 44, 54, 14, IDOK, 0x0080, L"OK");
+    item(WS_TABSTOP | BS_PUSHBUTTON, 152, 44, 54, 14, IDCANCEL, 0x0080, L"Cancel");
+    return (int)DialogBoxIndirectParamW(GetModuleHandleW(NULL), (LPCDLGTEMPLATEW)d.data(), wnd, webPortProc, 0);
+}
+static void changeWebPort() {
+    const int port = askWebPort(), old = cfg.webPort;
+    if (!port || (port == old && web.port)) return;
+    web.stop();
+    if (!web.start(wnd, port)) {
+        web.start(wnd, old);
+        MessageBoxW(wnd, (L"Port " + std::to_wstring(port) + L" is in use by another program.").c_str(), APP, MB_ICONWARNING);
+        return;
+    }
+    cfg.webPort = port;
+    cfg.save();
+}
+
 static void command(int id) {
     if (id >= ID_PORT && id < ID_PORT + (int)portIds.size()) { connectTo(std::wstring(portIds[id - ID_PORT])); return; }
     if (id >= ID_TRANS && id < ID_TRANS + 5) cfg.transparency = TRANS[id - ID_TRANS];
@@ -720,6 +781,7 @@ static void command(int id) {
         case ID_REMPOS: cfg.rememberPos = !cfg.rememberPos; break;
         case ID_AUTOCON: cfg.autoConnect = !cfg.autoConnect; break;
         case ID_REMGRAPH: cfg.rememberGraph = !cfg.rememberGraph; break;
+        case ID_WEBPORT: changeWebPort(); return;
         case ID_DISCONNECT: link_.close(); KillTimer(wnd, TIMER_SCAN); setState(LINK_OFF); return;
         case ID_EXIT: SendMessageW(wnd, WM_CLOSE, 0, 0); return;
         default: return;
