@@ -8,6 +8,7 @@
 using std::min; using std::max;
 #include <gdiplus.h>
 #include <deque>
+#include "devices.h"
 #include "link.h"
 #include "web.h"
 using namespace Gdiplus;
@@ -15,7 +16,7 @@ using namespace Gdiplus;
 enum { WM_PRESENT = WM_APP + 20 };
 enum {
     ID_GRAPH = 100, ID_TOPMOST, ID_CLEAN, ID_CLEARGRAPH, ID_TEXTCOLOR, ID_BACKCOLOR, ID_DARK, ID_GREEN,
-    ID_REMPOS, ID_AUTOCON, ID_REMGRAPH, ID_DISCONNECT, ID_NOPORTS, ID_EXIT, ID_VERSION, ID_LOG,
+    ID_REMPOS, ID_AUTOCON, ID_REMGRAPH, ID_DISCONNECT, ID_NOPORTS, ID_EXIT, ID_VERSION, ID_LOG, ID_DEVICES,
     ID_GRAPHCOLOR, ID_WEBPORT,
     ID_SPAN = 200, ID_TRANS = 220, ID_OUTLINE = 240, ID_PORT = 300, TIMER_FRAME = 1, TIMER_SCAN
 };
@@ -671,6 +672,7 @@ static void buildMenu() {
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)view, L"&View");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)opt, L"&Options");
     AppendMenuW(help, MF_STRING, ID_VERSION, L"UT61E Display, version " TEXT(APP_VERSION));
+    AppendMenuW(help, MF_STRING, ID_DEVICES, L"&Supported Uni-T devices...");
     AppendMenuW(help, MF_SEPARATOR, 0, NULL);
     AppendMenuW(help, MF_STRING, ID_LOG, L"Write cable-log.txt when the cable has &problems");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)help, L"&Help");
@@ -779,6 +781,7 @@ static void command(int id) {
         case ID_DARK: cfg.text = RGB(120, 255, 180); cfg.back = RGB(14, 17, 22); cfg.trace = RGB(63, 169, 245); break;
         case ID_GREEN: cfg.text = RGB(255, 255, 255); cfg.back = RGB(0, 255, 0); cfg.transparency = 0; break; // for a chroma key
         case ID_LOG: cableLogOn = !cableLogOn; break;
+        case ID_DEVICES: MessageBoxW(wnd, DEVICES_TEXT, L"Supported Uni-T devices", MB_OK | MB_ICONINFORMATION); return;
         case ID_REMPOS: cfg.rememberPos = !cfg.rememberPos; break;
         case ID_AUTOCON: cfg.autoConnect = !cfg.autoConnect; break;
         case ID_REMGRAPH: cfg.rememberGraph = !cfg.rememberGraph; break;

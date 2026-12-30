@@ -27,6 +27,7 @@
 #include <cwctype>
 #include <deque>
 using std::min; using std::max;
+#include "../devices.h"
 #include "link_linux.h"
 #include "web_linux.h"
 
@@ -45,17 +46,6 @@ static const unsigned RATES[] = {100, 200, 300, 500, 1000, 2000}; // ms between 
 enum { NRATES = 6 };
 static const char* const RATE_NAMES[] = {"Up to 10 per second", "Up to 5 per second", "Up to 3 per second (default)", "Up to 2 per second", "Up to 1 per second", "At most every 2 seconds"};
 static const char APP[] = "Uni-T Display";
-static const char DEVICES_TEXT[] =
-    "Meters\n"
-    "  UNI-T UT61E   (ES51922 protocol)\n"
-    "  UNI-T UT161E   (newer protocol, as the UT61E+; works on Linux with the included USB cable)\n"
-    "  UNI-T UT61E+   (newer protocol)\n"
-    "\n"
-    "Cables\n"
-    "  WCH CH9325 / Hoitek HE2325U   (USB 1a86:e008, 04fa:2490)\n"
-    "  Silicon Labs CP2110   (USB 10c4:ea80)\n"
-    "  WCH CH9329   (USB 1a86:e429)\n"
-    "  RS232 or USB serial adapter   (/dev/ttyUSB*, /dev/ttyACM*)\n";
 
 typedef unsigned Rgb; // 0xRRGGBB
 static inline int R(Rgb c) { return c >> 16 & 255; }
@@ -694,7 +684,7 @@ static void command(int id) {
         case ID_EXIT: if (win) win->capturePos(); cfg.save(); qApp->quit(); return;
         case ID_WEBPORT: changeWebPort(); return;
         case ID_DEVICES: {
-            QMessageBox box(QMessageBox::Information, "Supported Uni-T devices", DEVICES_TEXT, QMessageBox::Ok, win);
+            QMessageBox box(QMessageBox::Information, "Supported Uni-T devices", QString::fromStdWString(DEVICES_TEXT), QMessageBox::Ok, win);
             box.setTextFormat(Qt::PlainText);
             box.exec();
             return;
