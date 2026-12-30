@@ -8,6 +8,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <cstring>
+#include <atomic>
 #include <functional>
 #include <string>
 #include <thread>
@@ -25,6 +26,7 @@ struct RenderJob {
 
 class WebServer {
     int ls = -1;
+    std::atomic<int> gen{0}; // goes up when the server stops, so connections to the old port end
     std::function<void(RenderJob&)> render; // called from the connection threads; must do its own locking
 
     static bool sendAll(int s, const char* p, size_t n) {
@@ -47,7 +49,7 @@ class WebServer {
         return p == url.npos ? 0 : atoi(url.c_str() + p + strlen(key));
     }
 
-    void serve(int s, int port) {
+    void serve(int s, int port, int myGen) {
         std::string in;
         char b[4096];
         for (;;) {
@@ -57,6 +59,7 @@ class WebServer {
                 if (k <= 0) { close(s); return; }
                 in.append(b, k);
             }
+            if (myGen != gen) { close(s); return; }
             std::string head = in.substr(0, e + 2);
             in.erase(0, e + 4);
             const size_t sp = head.find(' '), sp2 = head.find(' ', sp + 1);
@@ -98,17 +101,24 @@ public:
         a.sin_family = AF_INET; a.sin_port = htons((unsigned short)p); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         if (bind(ls, (sockaddr*)&a, sizeof a) || listen(ls, 16)) { close(ls); ls = -1; return false; }
         port = p;
-        std::thread([this] {
+        std::thread([this, lsock = ls, g = gen.load()] {
             for (;;) {
-                const int s = accept4(ls, NULL, NULL, SOCK_CLOEXEC);
-                if (s < 0) return;
+                const int s = accept4(lsock, NULL, NULL, SOCK_CLOEXEC);
+                if (s < 0) return; // stop() closed the listening socket
                 int one = 1;
                 setsockopt(s, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
                 timeval tv = {60, 0};
                 setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-                std::thread([this, s] { serve(s, port); }).detach();
+                std::thread([this, s, g] { serve(s, port, g); }).detach();
             }
         }).detach();
         return true;
+    }
+    // Closes the port; pages already open on it stop at their next request
+    void stop() {
+        if (ls >= 0) { shutdown(ls, SHUT_RDWR); close(ls); }
+        ls = -1;
+        port = 0;
+        gen++;
     }
 };

@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFontMetricsF>
 #include <QImage>
+#include <QInputDialog>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
@@ -31,7 +32,7 @@ using std::min; using std::max;
 
 enum {
     ID_GRAPH = 100, ID_TOPMOST, ID_CLEAN, ID_CLEARGRAPH, ID_TEXTCOLOR, ID_BACKCOLOR, ID_DARK, ID_GREEN,
-    ID_REMPOS, ID_AUTOCON, ID_REMGRAPH, ID_DISCONNECT, ID_EXIT, ID_VERSION, ID_LOG, ID_GRAPHCOLOR, ID_DEVICES,
+    ID_REMPOS, ID_AUTOCON, ID_REMGRAPH, ID_DISCONNECT, ID_EXIT, ID_VERSION, ID_LOG, ID_GRAPHCOLOR, ID_DEVICES, ID_WEBPORT,
     ID_SPAN = 200, ID_TRANS = 220, ID_OUTLINE = 240, ID_RATE = 260
 };
 static const int SPANS[] = {5, 10, 30, 60, 300, 900};
@@ -132,6 +133,7 @@ struct Config {
 // ---------- state ----------
 struct Sample { double t, v; bool valid; int over; };
 static Config cfg;
+static int webPortNow = 6161; // the port in use: the saved one, or the one given with --web-port for this run
 static Link link_;
 static WebServer web;
 static LinkState state = LINK_OFF;
@@ -653,6 +655,21 @@ static bool pickColor(Rgb& c) {
     return true;
 }
 
+static void changeWebPort() {
+    bool ok = false;
+    const int port = QInputDialog::getInt(win, "OBS web port", "Port of the page for the OBS Browser source:", webPortNow, 1024, 65535, 1, &ok);
+    if (!ok || (port == webPortNow && web.port)) return;
+    const int old = webPortNow;
+    web.stop();
+    if (!web.start(port, renderOnMain)) {
+        web.start(old, renderOnMain);
+        QMessageBox::warning(win, APP, QString("Port %1 is in use by another program.").arg(port));
+        return;
+    }
+    webPortNow = cfg.webPort = port;
+    cfg.save();
+}
+
 static void command(int id) {
     if (id >= ID_TRANS && id < ID_TRANS + 5) cfg.transparency = TRANS[id - ID_TRANS];
     else if (id >= ID_OUTLINE && id < ID_OUTLINE + 3) cfg.outline = id - ID_OUTLINE;
@@ -674,6 +691,7 @@ static void command(int id) {
         case ID_REMGRAPH: cfg.rememberGraph = !cfg.rememberGraph; break;
         case ID_DISCONNECT: link_.shutdown(); setState(LINK_OFF); return;
         case ID_EXIT: if (win) win->capturePos(); cfg.save(); qApp->quit(); return;
+        case ID_WEBPORT: changeWebPort(); return;
         case ID_DEVICES: {
             QMessageBox box(QMessageBox::Information, "Supported Uni-T devices", DEVICES_TEXT, QMessageBox::Ok, win);
             box.setTextFormat(Qt::PlainText);
@@ -681,7 +699,7 @@ static void command(int id) {
             return;
         }
         case ID_VERSION:
-            QMessageBox::information(win, APP, QString("Uni-T Display, version %1\nOBS overlay: http://127.0.0.1:%2/").arg(APP_VERSION).arg(cfg.webPort));
+            QMessageBox::information(win, APP, QString("Uni-T Display, version %1\nOBS overlay: http://127.0.0.1:%2/").arg(APP_VERSION).arg(webPortNow));
             return;
         default: return;
     }
@@ -760,6 +778,8 @@ static void buildMenus(Main* w, MeterView* d) {
     addAct(opt, "Remember window &position", ID_REMPOS, true);
     addAct(opt, "&Auto-connect to last port", ID_AUTOCON, true);
     addAct(opt, "Remember &graph on/off", ID_REMGRAPH, true);
+    opt->addSeparator();
+    addAct(opt, "OBS &web port...", ID_WEBPORT);
     addAct(help, "Uni-T Display, version " APP_VERSION, ID_VERSION);
     addAct(help, "&Supported Uni-T devices...", ID_DEVICES);
     help->addSeparator();
@@ -807,13 +827,19 @@ static void scanForCable() { // first run: connect as soon as the USB cable show
 int main(int argc, char** argv) {
     bool headless = false;
     std::string connect;
+    int cliWebPort = 0;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         if (a == "--headless") headless = true;
         else if (a == "--connect" && i + 1 < argc) connect = argv[++i];
+        else if (a == "--web-port" && i + 1 < argc) {
+            cliWebPort = atoi(argv[++i]);
+            if (cliWebPort < 1024 || cliWebPort > 65535) { fprintf(stderr, "--web-port needs a number from 1024 to 65535\n"); return 1; }
+        }
         else {
             printf("Uni-T Display %s\n  --headless        no window, only the OBS overlay server\n"
-                   "  --connect PORT    connect to PORT (a device such as /dev/ttyUSB0, or %s) instead of the saved one\n",
+                   "  --connect PORT    connect to PORT (a device such as /dev/ttyUSB0, or %s) instead of the saved one\n"
+                   "  --web-port N      serve the OBS overlay on port N (1024-65535) for this run; default is the saved port, 6161\n",
                    APP_VERSION, HID_PORT);
             return a == "--help" || a == "-h" ? 0 : 1;
         }
@@ -828,6 +854,7 @@ int main(int argc, char** argv) {
     app.setPalette(app.style()->standardPalette());
     cfg.load();
     link_.pollMs = cfg.rate;
+    webPortNow = cliWebPort ? cliWebPort : cfg.webPort;
 
     signal(SIGINT, [](int) { quitRequested = true; });
     signal(SIGTERM, [](int) { quitRequested = true; });
@@ -858,8 +885,8 @@ int main(int argc, char** argv) {
         buildMenus(win, area);
         win->applyFlags();
     }
-    if (!web.start(cfg.webPort, renderOnMain)) fprintf(stderr, "Port %d for the OBS overlay is in use.\n", cfg.webPort);
-    else printf("OBS overlay: http://127.0.0.1:%d/  (/meter and /graph show one panel)\n", cfg.webPort), fflush(stdout);
+    if (!web.start(webPortNow, renderOnMain)) fprintf(stderr, "Port %d for the OBS overlay is in use.\n", webPortNow);
+    else printf("OBS overlay: http://127.0.0.1:%d/  (/meter and /graph show one panel)\n", webPortNow), fflush(stdout);
     redraw();
     if (!connect.empty()) connectTo(connect);
     else if (cfg.autoConnect) {

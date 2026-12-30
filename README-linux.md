@@ -13,9 +13,11 @@ The decoder (`src/decoder.h`) is shared; the Linux code is in `src/linux/`.
     build-linux/uni-t-display                  # window + overlay
     build-linux/uni-t-display --headless       # no window, only the overlay server
     build-linux/uni-t-display --connect /dev/ttyUSB0   # or --connect USB-HID
+    build-linux/uni-t-display --web-port 7000  # overlay on another port for this run (1024-65535)
 
 Settings are kept in `~/.config/uni-t-display/Uni-T config.ini` (same keys as on Windows), the cable log in `cable-log.txt` next to it.
 `Help` > `Supported Uni-T devices...` lists the meters and cables the program handles.
+The overlay port (default 6161) can be changed in `Options` > `OBS web port...` (saved, takes effect at once) or with `--web-port N` (this run only, not saved).
 The overlay is at http://127.0.0.1:6161/ (`/meter` and `/graph` show one panel) for an OBS Browser source. Without a display the program
 starts without a window (Qt's `offscreen` platform), so it also runs over SSH or as a service.
 The window uses the Fusion style so the menus stay readable on any desktop theme. Dragging uses the window manager's move/resize, so it also works on Wayland.
