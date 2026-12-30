@@ -11,8 +11,8 @@ extern "C" {
 #include <string>
 #include <vector>
 #include "decoder.h"
+#include "version.h"
 
-#define APP_VERSION "1.4"
 
 enum { WM_READING = WM_APP + 1, WM_LINK };
 enum LinkState { LINK_OFF, LINK_OPENING, LINK_NOT_FOUND, LINK_BUSY, LINK_WAITING, LINK_UNREADABLE, LINK_OK };

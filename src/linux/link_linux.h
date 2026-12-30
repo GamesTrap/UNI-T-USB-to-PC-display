@@ -20,8 +20,8 @@
 #include <thread>
 #include <vector>
 #include "../decoder.h"
+#include "../version.h"
 
-#define APP_VERSION "1.4-linux"
 
 enum LinkState { LINK_OFF, LINK_OPENING, LINK_NOT_FOUND, LINK_BUSY, LINK_DENIED, LINK_WAITING, LINK_UNREADABLE, LINK_OK };
 
