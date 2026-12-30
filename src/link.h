@@ -172,11 +172,13 @@ class Link {
         return h;
     }
 
-    // Asks a newer-protocol meter for a reading. The plain UT61E sends by itself and ignores this.
-    static void poll9329(HANDLE h, USHORT len) {
+    // Asks a newer-protocol meter (UT61E+, UT161E) for a reading. The plain UT61E sends by itself and ignores this.
+    // CH9329: id 0, count, data. CP2110: the report id is the byte count.
+    static void pollPlus(HANDLE h, USHORT len, CableType type) {
         std::vector<BYTE> b(max((int)len, 65));
-        const BYTE q[] = {0, 6, 0xAB, 0xCD, 0x03, 0x5E, 0x01, 0xD9};
-        std::copy(q, q + sizeof q, b.begin());
+        const BYTE q9329[] = {0, 6, 0xAB, 0xCD, 0x03, 0x5E, 0x01, 0xD9}, q2110[] = {6, 0xAB, 0xCD, 0x03, 0x5E, 0x01, 0xD9};
+        if (type == CP2110) std::copy(q2110, q2110 + sizeof q2110, b.begin());
+        else std::copy(q9329, q9329 + sizeof q9329, b.begin());
         OVERLAPPED ov = {};
         ov.hEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
         DWORD n;
@@ -203,10 +205,15 @@ class Link {
         if (h == INVALID_HANDLE_VALUE) return err;
 
         bool ok = true;
+        // The CP2110 is also used by the UT61E+ / UT161E, which talk 9600 baud 8N1 and only answer polls.
+        // Start with the UT61E settings and switch to those if nothing readable arrives.
+        bool plusSerial = false;
+        const BYTE cfgEs[] = {0x50, 0, 0, 0x4B, 0, 2, 0, 2, 0};   // 19200, odd, no flow, 7 bits, 1 stop
+        const BYTE cfgPlus[] = {0x50, 0, 0, 0x25, 0x80, 0, 0, 3, 0}; // 9600, no parity, no flow, 8 bits, 1 stop
         if (c.type == CP2110) {
-            const BYTE en[] = {0x41, 1}, cfg[] = {0x50, 0, 0, 0x4B, 0, 2, 0, 2, 0}; // 19200, odd, no flow, 7 bits, 1 stop
+            const BYTE en[] = {0x41, 1};
             ok = feature(h, caps.FeatureReportByteLength, en, sizeof en) &&
-                 feature(h, caps.FeatureReportByteLength, cfg, sizeof cfg);
+                 feature(h, caps.FeatureReportByteLength, cfgEs, sizeof cfgEs);
         } else if (c.type == CH9325) {
             const BYTE cfg[] = {0, 0x00, 0x4B, 0, 0, 3}; // 19200, 8 bits; the framer drops the parity bit
             ok = feature(h, caps.FeatureReportByteLength, cfg, sizeof cfg);
@@ -238,6 +245,8 @@ class Link {
         HANDLE w[2] = {s.stop, ov.hEvent};
         DWORD lastPoll = GetTickCount();
         bool pending = false;
+        DWORD cfgTime = GetTickCount();
+        int readings = 0;
         for (;;) {
             DWORD n = 0;
             if (!pending) {
@@ -260,10 +269,18 @@ class Link {
                     if (k <= 7 && k + 2 <= n) sink.bytes(&b[2], k);
                 }
             }
-            const DWORD t = GetTickCount(), quiet = sink.f.plus ? 300 : 2500;
-            if (c.type == CH9329 && t - sink.lastByte > quiet && t - lastPoll > 300) {
+            const DWORD t = GetTickCount();
+            if (sink.shown == LINK_OK) readings = 1;
+            if (c.type == CP2110 && !readings && t - cfgTime > 4000) { // try the other serial settings
+                plusSerial = !plusSerial;
+                cfgTime = t;
+                const BYTE* cfg = plusSerial ? cfgPlus : cfgEs;
+                feature(h, caps.FeatureReportByteLength, cfg, sizeof cfgEs);
+            }
+            const DWORD quiet = sink.f.plus || (c.type == CP2110 && plusSerial) ? 300 : 2500;
+            if ((c.type == CH9329 || (c.type == CP2110 && plusSerial)) && t - sink.lastByte > quiet && t - lastPoll > 300) {
                 lastPoll = t;
-                poll9329(h, caps.OutputReportByteLength);
+                pollPlus(h, caps.OutputReportByteLength, c.type);
             }
             sink.tick();
         }

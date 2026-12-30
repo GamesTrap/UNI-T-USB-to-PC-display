@@ -1,6 +1,6 @@
 # UT61E Display
 
-Shows live readings from a UNI-T UT61E multimeter in a window for OBS. Not for the UT61E+, which uses a different protocol.
+Shows live readings from a UNI-T UT61E or UT161E multimeter in a window for OBS. Also works with the UNI-T UT161E (and UT61E+), which use a different protocol; it is detected automatically.
 
 - `build.sh` builds `build/UT61E-Display.exe` on Linux with `g++-mingw-w64-i686`.
 - `build-linux.sh` builds the Linux amd64 program `build-linux/uni-t-display` (Qt 6 window, same overlay) with `g++`, `pkg-config` and `qt6-base-dev`.
