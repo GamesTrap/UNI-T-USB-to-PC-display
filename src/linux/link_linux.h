@@ -208,11 +208,10 @@ private:
         std::vector<unsigned char> b(p, p + n);
         return ioctl(fd, HIDIOCSFEATURE(n), b.data()) >= 0;
     }
-    // Asks a newer-protocol meter (UT61E+, UT161E) for a reading. The plain UT61E sends by itself and ignores this.
-    static void pollPlus(int fd, CableType type) {
-        const unsigned char q[] = {6, 0xAB, 0xCD, 0x03, 0x5E, 0x01, 0xD9}; // CP2110: the report id is the byte count
-        std::vector<unsigned char> b(q, q + sizeof q);
-        if (type == CH9329) b.resize(64); // no report id: count, data, padding
+    // Asks a newer-protocol meter for a reading. The plain UT61E sends by itself and ignores this.
+    static void poll9329(int fd) {
+        std::vector<unsigned char> b = {6, 0xAB, 0xCD, 0x03, 0x5E, 0x01, 0xD9};
+        b.resize(64); // no report id: count, data, padding
         if (write(fd, b.data(), b.size()) < 0) {}
     }
 
@@ -228,11 +227,7 @@ private:
         if (fd < 0) return err;
 
         bool ok = true;
-        // The CP2110 is also used by the UT61E+ / UT161E, which talk 9600 baud 8N1 and only answer polls.
-        // Start with the UT61E settings and switch to those if nothing readable arrives.
-        bool plusSerial = false;
-        const unsigned char cfgEs[] = {0x50, 0, 0, 0x4B, 0, 2, 0, 2, 0};   // 19200, odd, no flow, 7 bits, 1 stop
-        const unsigned char cfgPlus[] = {0x50, 0, 0, 0x25, 0x80, 0, 0, 3, 0}; // 9600, no parity, no flow, 8 bits, 1 stop
+        const unsigned char cfgEs[] = {0x50, 0, 0, 0x4B, 0, 2, 0, 2, 0}; // 19200, odd, no flow, 7 bits, 1 stop
         if (c.type == CP2110) {
             const unsigned char en[] = {0x41, 1};
             ok = feature(fd, en, sizeof en) && feature(fd, cfgEs, sizeof cfgEs);
@@ -247,8 +242,7 @@ private:
                     (c.type == CP2110 ? "CP2110" : c.type == CH9329 ? "CH9329" : "CH9325") + "\nreports:\n";
 
         pollfd p[2] = {{fd, POLLIN, 0}, {s.stop, POLLIN, 0}};
-        unsigned lastPoll = tickMs(), cfgTime = lastPoll;
-        bool gotReading = false;
+        unsigned lastPoll = tickMs();
         for (;;) {
             if (poll(p, 2, 200) < 0 && errno != EINTR) break;
             if (p[1].revents) break;
@@ -275,16 +269,10 @@ private:
                 }
             }
             const unsigned t = tickMs();
-            if (sink.shown == LINK_OK) gotReading = true;
-            if (c.type == CP2110 && !gotReading && t - cfgTime > 4000) { // try the other serial settings
-                plusSerial = !plusSerial;
-                cfgTime = t;
-                feature(fd, plusSerial ? cfgPlus : cfgEs, sizeof cfgEs);
-            }
-            const unsigned quiet = sink.f.plus || (c.type == CP2110 && plusSerial) ? 300 : 2500;
-            if ((c.type == CH9329 || (c.type == CP2110 && plusSerial)) && t - sink.lastByte > quiet && t - lastPoll > 300) {
+            const unsigned quiet = sink.f.plus ? 300 : 2500;
+            if (c.type == CH9329 && t - sink.lastByte > quiet && t - lastPoll > 300) {
                 lastPoll = t;
-                pollPlus(fd, c.type);
+                poll9329(fd);
             }
             sink.tick();
         }

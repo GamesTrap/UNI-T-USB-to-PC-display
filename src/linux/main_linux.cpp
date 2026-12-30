@@ -1,4 +1,4 @@
-// Uni-T Display for Linux: shows live readings of a UNI-T UT61E / UT161E multimeter for streaming.
+// Uni-T Display for Linux: shows live readings of a UNI-T UT61E multimeter for streaming.
 // Qt window drawn with QPainter; the OBS overlay is served on http://127.0.0.1:6161/ like in the Windows build.
 // Without a display (or with --headless) only the overlay server runs.
 #include <QApplication>
@@ -44,8 +44,6 @@ static const char APP[] = "Uni-T Display";
 static const char DEVICES_TEXT[] =
     "Meters\n"
     "  UNI-T UT61E   (ES51922 protocol)\n"
-    "  UNI-T UT161E   (newer protocol, as the UT61E+; not yet tried on a real meter)\n"
-    "  UNI-T UT61E+   (newer protocol)\n"
     "\n"
     "Cables\n"
     "  WCH CH9325 / Hoitek HE2325U   (USB 1a86:e008, 04fa:2490)\n"
