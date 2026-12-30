@@ -753,7 +753,7 @@ static void buildMenus(Main* w, MeterView* d) {
     addAct(view, "G&raph color...", ID_GRAPHCOLOR);
     addAct(view, "&Dark colors", ID_DARK);
     addAct(view, "Gr&een screen colors", ID_GREEN);
-    QMenu* rate = new QMenu("&Maximum reading rate (UT161E, UT61E+)", opt);
+    QMenu* rate = new QMenu("&Maximum reading rate", opt);
     for (int i = 0; i < NRATES; i++) addAct(rate, RATE_NAMES[i], ID_RATE + i, true);
     opt->addMenu(rate);
     opt->addSeparator();
