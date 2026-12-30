@@ -1,11 +1,11 @@
 # UT61E Display for Linux
 
-Same program as the Windows build (UT61E and UT161E/UT61E+ meters, live display, graph, OBS overlay), written with GTK 3, Cairo and Pango.
+Same program as the Windows build (UT61E and UT161E/UT61E+ meters, live display, graph, OBS overlay), written with Qt 6 (Widgets, drawn with QPainter).
 The decoder (`src/decoder.h`) is shared; the Linux code is in `src/linux/`.
 
 ## Build
 
-    sudo apt install g++ pkg-config libgtk-3-dev      # or the equivalent on your distribution
+    sudo apt install g++ pkg-config qt6-base-dev      # or the equivalent on your distribution
     ./build-linux.sh                                  # writes build-linux/ut61e-display
 
 ## Run
@@ -16,7 +16,8 @@ The decoder (`src/decoder.h`) is shared; the Linux code is in `src/linux/`.
 
 Settings are kept in `~/.config/ut61e-display/Uni-T config.ini` (same keys as on Windows), the cable log in `cable-log.txt` next to it.
 The overlay is at http://127.0.0.1:6161/ (`/meter` and `/graph` show one panel) for an OBS Browser source. Without a display the program
-starts without a window, so it also runs over SSH or as a service.
+starts without a window (Qt's `offscreen` platform), so it also runs over SSH or as a service.
+The window uses the Fusion style so the menus stay readable on any desktop theme. Dragging uses the window manager's move/resize, so it also works on Wayland.
 
 ## Cable access
 
@@ -31,5 +32,5 @@ Right-click for the menu (same as the menu bar). Keys: `G` graph, `C` clear grap
 
 ## Not tested
 
-Built and run against a simulated meter on a pseudo terminal, with pages rendered over the web server. The hidraw code for the real cables
+Built and run against a simulated meter on a pseudo terminal; the window (menus, hiding the title bar) and the overlay pages were checked on X11/XWayland. The hidraw code for the real cables
 (feature reports, report layout, the UT161E settings) mirrors the Windows code but has not been tried with hardware.
