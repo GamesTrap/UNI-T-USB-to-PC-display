@@ -101,7 +101,7 @@ struct Config {
         trace = color(s, "Display/GraphColor", trace);
         transparency = max(0, min(100, num(s, "Display/Transparency", 50)));
         outline = max(0, min(2, num(s, "Display/TextOutline", 1)));
-        webPort = num(s, "OBS/Port", 6161);
+        webPort = num(s, "WEB/Port", num(s, "OBS/Port", 6161)); // [OBS] is the name used before
         rate = num(s, "Connection/ReadingRate", 300);
         if (std::find(std::begin(RATES), std::end(RATES), rate) == std::end(RATES)) rate = 300;
         cableLogOn = num(s, "Log/CableLog", 0) != 0;
@@ -123,7 +123,8 @@ struct Config {
         s.setValue("Display/GraphColor", hex(trace));
         s.setValue("Display/Transparency", transparency);
         s.setValue("Display/TextOutline", outline);
-        s.setValue("OBS/Port", webPort);
+        s.setValue("WEB/Port", webPort);
+        s.remove("OBS"); // drop the old section name
         s.setValue("Connection/ReadingRate", rate);
         s.setValue("Log/CableLog", (int)cableLogOn);
         s.sync();

@@ -100,7 +100,7 @@ struct Config {
         trace = color(L"GraphColor", trace);
         transparency = max(0, min(100, num(L"Display", L"Transparency", 50)));
         outline = max(0, min(2, num(L"Display", L"TextOutline", 1)));
-        webPort = num(L"OBS", L"Port", 6161);
+        webPort = num(L"WEB", L"Port", num(L"OBS", L"Port", 6161)); // [OBS] is the name used before
         cableLogOn = num(L"Log", L"CableLog", 0) != 0;
     }
     void save() {
@@ -121,7 +121,8 @@ struct Config {
         put(L"Display", L"GraphColor", hex(trace));
         put(L"Display", L"Transparency", transparency);
         put(L"Display", L"TextOutline", outline);
-        put(L"OBS", L"Port", webPort);
+        put(L"WEB", L"Port", webPort);
+        WritePrivateProfileStringW(L"OBS", NULL, NULL, file.c_str()); // drop the old section name
         put(L"Log", L"CableLog", cableLogOn);
     }
 };
