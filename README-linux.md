@@ -22,8 +22,10 @@ The window uses the Fusion style so the menus stay readable on any desktop theme
 
 ## Reading rate
 
-`Options` > `Reading rate` sets how often the program asks a UT161E / UT61E+ for a reading (10 per second down to every 2 seconds; default 3 per second).
-The plain UT61E sends by itself about twice a second, so the setting does nothing for it. The window title shows the rate actually reached.
+`Options` > `Maximum reading rate` caps how often the program asks a UT161E / UT61E+ for a reading (up to 10 per second down to every 2 seconds;
+default up to 3 per second). It is an upper limit: the meter and cable answer more slowly than they are asked, so the real rate is lower
+(about 7.5 per second at the 10 setting on a UT161E). The window title shows the rate actually reached.
+The plain UT61E sends by itself about twice a second, so the setting does nothing for it.
 
 ## Cable access
 

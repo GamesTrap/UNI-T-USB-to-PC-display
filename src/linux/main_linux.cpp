@@ -42,7 +42,7 @@ static const char* const TRANS_NAMES[] = {"0% (solid)", "25%", "50%", "75%", "10
 static const char* const OUTLINE_NAMES[] = {"Off", "Thin", "Thick"};
 static const unsigned RATES[] = {100, 200, 300, 500, 1000, 2000}; // ms between requests
 enum { NRATES = 6 };
-static const char* const RATE_NAMES[] = {"10 per second", "5 per second", "3 per second (default)", "2 per second", "1 per second", "Every 2 seconds"};
+static const char* const RATE_NAMES[] = {"Up to 10 per second", "Up to 5 per second", "Up to 3 per second (default)", "Up to 2 per second", "Up to 1 per second", "At most every 2 seconds"};
 static const char APP[] = "Uni-T Display";
 static const char DEVICES_TEXT[] =
     "Meters\n"
@@ -753,7 +753,7 @@ static void buildMenus(Main* w, MeterView* d) {
     addAct(view, "G&raph color...", ID_GRAPHCOLOR);
     addAct(view, "&Dark colors", ID_DARK);
     addAct(view, "Gr&een screen colors", ID_GREEN);
-    QMenu* rate = new QMenu("&Reading rate (UT161E, UT61E+)", opt);
+    QMenu* rate = new QMenu("&Maximum reading rate (UT161E, UT61E+)", opt);
     for (int i = 0; i < NRATES; i++) addAct(rate, RATE_NAMES[i], ID_RATE + i, true);
     opt->addMenu(rate);
     opt->addSeparator();
