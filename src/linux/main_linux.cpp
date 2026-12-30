@@ -32,7 +32,7 @@ using std::min; using std::max;
 enum {
     ID_GRAPH = 100, ID_TOPMOST, ID_CLEAN, ID_CLEARGRAPH, ID_TEXTCOLOR, ID_BACKCOLOR, ID_DARK, ID_GREEN,
     ID_REMPOS, ID_AUTOCON, ID_REMGRAPH, ID_DISCONNECT, ID_EXIT, ID_VERSION, ID_LOG, ID_GRAPHCOLOR, ID_DEVICES,
-    ID_SPAN = 200, ID_TRANS = 220, ID_OUTLINE = 240
+    ID_SPAN = 200, ID_TRANS = 220, ID_OUTLINE = 240, ID_RATE = 260
 };
 static const int SPANS[] = {5, 10, 30, 60, 300, 900};
 enum { NSPANS = 6 };
@@ -40,6 +40,9 @@ static const wchar_t* const SPAN_NAMES[] = {L"5 seconds", L"10 seconds", L"30 se
 static const int TRANS[] = {0, 25, 50, 75, 100};
 static const char* const TRANS_NAMES[] = {"0% (solid)", "25%", "50%", "75%", "100% (no background)"};
 static const char* const OUTLINE_NAMES[] = {"Off", "Thin", "Thick"};
+static const unsigned RATES[] = {100, 200, 300, 500, 1000, 2000}; // ms between requests
+enum { NRATES = 6 };
+static const char* const RATE_NAMES[] = {"10 per second", "5 per second", "3 per second (default)", "2 per second", "1 per second", "Every 2 seconds"};
 static const char APP[] = "Uni-T Display";
 static const char DEVICES_TEXT[] =
     "Meters\n"
@@ -69,6 +72,7 @@ struct Config {
     int span = 10, x = 0, y = 0, w = 0, h = 0;
     Rgb text = rgb(120, 255, 180), back = rgb(14, 17, 22), trace = rgb(63, 169, 245);
     int transparency = 50, outline = 1, webPort = 6161;
+    unsigned rate = 300;
 
     int num(QSettings& s, const char* k, int d) { return s.value(k, d).toInt(); }
     Rgb color(QSettings& s, const char* k, Rgb d) {
@@ -97,6 +101,8 @@ struct Config {
         transparency = max(0, min(100, num(s, "Display/Transparency", 50)));
         outline = max(0, min(2, num(s, "Display/TextOutline", 1)));
         webPort = num(s, "OBS/Port", 6161);
+        rate = num(s, "Connection/ReadingRate", 300);
+        if (std::find(std::begin(RATES), std::end(RATES), rate) == std::end(RATES)) rate = 300;
         cableLogOn = num(s, "Log/CableLog", 0) != 0;
     }
     void save() {
@@ -117,6 +123,7 @@ struct Config {
         s.setValue("Display/Transparency", transparency);
         s.setValue("Display/TextOutline", outline);
         s.setValue("OBS/Port", webPort);
+        s.setValue("Connection/ReadingRate", rate);
         s.setValue("Log/CableLog", (int)cableLogOn);
         s.sync();
     }
@@ -649,6 +656,7 @@ static bool pickColor(Rgb& c) {
 static void command(int id) {
     if (id >= ID_TRANS && id < ID_TRANS + 5) cfg.transparency = TRANS[id - ID_TRANS];
     else if (id >= ID_OUTLINE && id < ID_OUTLINE + 3) cfg.outline = id - ID_OUTLINE;
+    else if (id >= ID_RATE && id < ID_RATE + NRATES) link_.pollMs = cfg.rate = RATES[id - ID_RATE];
     else if (id >= ID_SPAN && id < ID_SPAN + NSPANS) cfg.span = SPANS[id - ID_SPAN];
     else switch (id) {
         case ID_GRAPH: cfg.graph = !cfg.graph; updateTimer(); break;
@@ -714,6 +722,7 @@ static void refreshMenu() {
     check(ID_REMPOS, cfg.rememberPos); check(ID_LOG, cableLogOn); check(ID_AUTOCON, cfg.autoConnect); check(ID_REMGRAPH, cfg.rememberGraph);
     for (int i = 0; i < 5; i++) check(ID_TRANS + i, cfg.transparency == TRANS[i]);
     for (int i = 0; i < 3; i++) check(ID_OUTLINE + i, cfg.outline == i);
+    for (int i = 0; i < NRATES; i++) check(ID_RATE + i, cfg.rate == RATES[i]);
     for (int i = 0; i < NSPANS; i++) check(ID_SPAN + i, cfg.span == SPANS[i]);
 }
 
@@ -744,6 +753,10 @@ static void buildMenus(Main* w, MeterView* d) {
     addAct(view, "G&raph color...", ID_GRAPHCOLOR);
     addAct(view, "&Dark colors", ID_DARK);
     addAct(view, "Gr&een screen colors", ID_GREEN);
+    QMenu* rate = new QMenu("&Reading rate (UT161E, UT61E+)", opt);
+    for (int i = 0; i < NRATES; i++) addAct(rate, RATE_NAMES[i], ID_RATE + i, true);
+    opt->addMenu(rate);
+    opt->addSeparator();
     addAct(opt, "Remember window &position", ID_REMPOS, true);
     addAct(opt, "&Auto-connect to last port", ID_AUTOCON, true);
     addAct(opt, "Remember &graph on/off", ID_REMGRAPH, true);
@@ -814,6 +827,7 @@ int main(int argc, char** argv) {
     app.setStyle("Fusion"); // menus stay readable whatever the desktop theme gives
     app.setPalette(app.style()->standardPalette());
     cfg.load();
+    link_.pollMs = cfg.rate;
 
     signal(SIGINT, [](int) { quitRequested = true; });
     signal(SIGTERM, [](int) { quitRequested = true; });

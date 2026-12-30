@@ -114,6 +114,8 @@ inline std::string hexLine(const unsigned char* p, size_t n) {
 
 class Link {
 public:
+    // Time between requests to a meter that has to be asked (UT161E, UT61E+); the plain UT61E sends at its own pace
+    std::atomic<unsigned> pollMs{300};
     std::function<void(int, const Reading&)> onReading;
     std::function<void(int, LinkState)> onState;
 
@@ -250,7 +252,7 @@ private:
         unsigned lastPoll = tickMs(), cfgTime = lastPoll;
         bool gotReading = false;
         for (;;) {
-            if (poll(p, 2, 200) < 0 && errno != EINTR) break;
+            if (poll(p, 2, 50) < 0 && errno != EINTR) break;
             if (p[1].revents) break;
             if (p[0].revents & (POLLERR | POLLHUP | POLLNVAL)) break; // unplugged
             if (p[0].revents & POLLIN) {
@@ -281,8 +283,9 @@ private:
                 cfgTime = t;
                 feature(fd, plusSerial ? cfgPlus : cfgEs, sizeof cfgEs);
             }
-            const unsigned quiet = sink.f.plus || (c.type == CP2110 && plusSerial) ? 300 : 2500;
-            if ((c.type == CH9329 || (c.type == CP2110 && plusSerial)) && t - sink.lastByte > quiet && t - lastPoll > 300) {
+            const bool asked = sink.f.plus || (c.type == CP2110 && plusSerial); // a meter known to answer polls
+            const unsigned quiet = asked ? 0 : 2500, every = asked ? pollMs.load() : 300;
+            if ((c.type == CH9329 || (c.type == CP2110 && plusSerial)) && t - sink.lastByte > quiet && t - lastPoll >= every) {
                 lastPoll = t;
                 pollPlus(fd, c.type);
             }

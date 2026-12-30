@@ -20,6 +20,11 @@ The overlay is at http://127.0.0.1:6161/ (`/meter` and `/graph` show one panel) 
 starts without a window (Qt's `offscreen` platform), so it also runs over SSH or as a service.
 The window uses the Fusion style so the menus stay readable on any desktop theme. Dragging uses the window manager's move/resize, so it also works on Wayland.
 
+## Reading rate
+
+`Options` > `Reading rate` sets how often the program asks a UT161E / UT61E+ for a reading (10 per second down to every 2 seconds; default 3 per second).
+The plain UT61E sends by itself about twice a second, so the setting does nothing for it. The window title shows the rate actually reached.
+
 ## Cable access
 
 - USB cables (CH9325/HE2325U, CP2110, CH9329) are read through `/dev/hidraw*`. Install `99-ut61e.rules` (instructions inside) so your user may open them, then replug.
