@@ -45,6 +45,8 @@ inline std::vector<HidCable> findHidCables() {
 
 // Written next to the program when a cable is found but gives no readings, if switched on in the Help menu.
 static std::atomic<bool> cableLogOn{false};
+// Time between requests to a meter that has to be asked (UT161E, UT61E+); the plain UT61E sends at its own pace
+inline std::atomic<DWORD> pollMs{300};
 inline void writeCableLog(const std::string& text) {
     std::vector<wchar_t> p(32768);
     GetModuleFileNameW(NULL, p.data(), (DWORD)p.size());
@@ -254,7 +256,7 @@ class Link {
                 if (!ReadFile(h, b.data(), (DWORD)b.size(), NULL, &ov) && GetLastError() != ERROR_IO_PENDING) break;
                 pending = true;
             }
-            DWORD r = WaitForMultipleObjects(2, w, FALSE, 200);
+            DWORD r = WaitForMultipleObjects(2, w, FALSE, 50);
             if (r == WAIT_OBJECT_0) break;
             if (r == WAIT_OBJECT_0 + 1) {
                 pending = false;
@@ -277,8 +279,9 @@ class Link {
                 const BYTE* cfg = plusSerial ? cfgPlus : cfgEs;
                 feature(h, caps.FeatureReportByteLength, cfg, sizeof cfgEs);
             }
-            const DWORD quiet = sink.f.plus || (c.type == CP2110 && plusSerial) ? 300 : 2500;
-            if ((c.type == CH9329 || (c.type == CP2110 && plusSerial)) && t - sink.lastByte > quiet && t - lastPoll > 300) {
+            const bool asked = sink.f.plus || (c.type == CP2110 && plusSerial); // a meter known to answer polls
+            const DWORD quiet = asked ? 0 : 2500, every = asked ? pollMs.load() : 300;
+            if ((c.type == CH9329 || (c.type == CP2110 && plusSerial)) && t - sink.lastByte > quiet && t - lastPoll >= every) {
                 lastPoll = t;
                 pollPlus(h, caps.OutputReportByteLength, c.type);
             }

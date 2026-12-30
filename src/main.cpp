@@ -17,13 +17,17 @@ enum {
     ID_GRAPH = 100, ID_TOPMOST, ID_CLEAN, ID_CLEARGRAPH, ID_TEXTCOLOR, ID_BACKCOLOR, ID_DARK, ID_GREEN,
     ID_REMPOS, ID_AUTOCON, ID_REMGRAPH, ID_DISCONNECT, ID_NOPORTS, ID_EXIT, ID_VERSION, ID_LOG,
     ID_GRAPHCOLOR,
-    ID_SPAN = 200, ID_TRANS = 220, ID_OUTLINE = 240, ID_PORT = 300, TIMER_FRAME = 1, TIMER_SCAN
+    ID_SPAN = 200, ID_TRANS = 220, ID_OUTLINE = 240, ID_RATE = 260, ID_PORT = 300, TIMER_FRAME = 1, TIMER_SCAN
 };
 static const int SPANS[] = {5, 10, 30, 60, 300, 900};
 enum { NSPANS = 6 };
 static const wchar_t* const SPAN_NAMES[] = {L"5 seconds", L"10 seconds", L"30 seconds", L"1 minute", L"5 minutes", L"15 minutes"};
 static const int TRANS[] = {0, 25, 50, 75, 100};
 static const wchar_t* const TRANS_NAMES[] = {L"0% (solid)", L"25%", L"50%", L"75%", L"100% (no background)"};
+static const DWORD RATES[] = {100, 200, 300, 500, 1000, 2000}; // ms between requests
+enum { NRATES = 6 };
+static const wchar_t* const RATE_NAMES[] = {L"Up to 10 per second", L"Up to 5 per second", L"Up to 3 per second (default)",
+                                            L"Up to 2 per second", L"Up to 1 per second", L"At most every 2 seconds"};
 static const wchar_t* const OUTLINE_NAMES[] = {L"Off", L"Thin", L"Thick"};
 static const wchar_t APP[] = L"UT61E Display";
 
@@ -35,6 +39,7 @@ struct Config {
     int span = 10, x = 0, y = 0, w = 0, h = 0;
     COLORREF text = RGB(120, 255, 180), back = RGB(14, 17, 22), trace = RGB(63, 169, 245);
     int transparency = 50, outline = 1, webPort = 6161;
+    DWORD rate = 300;
     bool warned = false;
 
     int num(const wchar_t* s, const wchar_t* k, int d) { return (int)GetPrivateProfileIntW(s, k, d, file.c_str()); }
@@ -102,6 +107,9 @@ struct Config {
         outline = max(0, min(2, num(L"Display", L"TextOutline", 1)));
         webPort = num(L"OBS", L"Port", 6161);
         cableLogOn = num(L"Log", L"CableLog", 0) != 0;
+        rate = num(L"Connection", L"ReadingRate", 300);
+        if (std::find(std::begin(RATES), std::end(RATES), rate) == std::end(RATES)) rate = 300;
+        pollMs = rate;
     }
     void save() {
         put(L"Connection", L"LastPort", port);
@@ -123,6 +131,7 @@ struct Config {
         put(L"Display", L"TextOutline", outline);
         put(L"OBS", L"Port", webPort);
         put(L"Log", L"CableLog", cableLogOn);
+        put(L"Connection", L"ReadingRate", (int)rate);
     }
 };
 
@@ -651,7 +660,8 @@ static void buildMenu() {
     AppendMenuW(view, MF_STRING, ID_CLEAN, L"&Hide title bar and menu\tF11");
     AppendMenuW(view, MF_STRING, ID_TOPMOST, L"Always on &top\tT");
     AppendMenuW(view, MF_SEPARATOR, 0, NULL);
-    HMENU trans = CreatePopupMenu(), outl = CreatePopupMenu(), help = CreatePopupMenu();
+    HMENU trans = CreatePopupMenu(), outl = CreatePopupMenu(), help = CreatePopupMenu(), rate = CreatePopupMenu();
+    for (int i = 0; i < NRATES; i++) AppendMenuW(rate, MF_STRING, ID_RATE + i, RATE_NAMES[i]);
     for (int i = 0; i < 5; i++) AppendMenuW(trans, MF_STRING, ID_TRANS + i, TRANS_NAMES[i]);
     for (int i = 0; i < 3; i++) AppendMenuW(outl, MF_STRING, ID_OUTLINE + i, OUTLINE_NAMES[i]);
     AppendMenuW(view, MF_POPUP, (UINT_PTR)trans, L"Background trans&parency");
@@ -661,6 +671,8 @@ static void buildMenu() {
     AppendMenuW(view, MF_STRING, ID_GRAPHCOLOR, L"G&raph color...");
     AppendMenuW(view, MF_STRING, ID_DARK, L"&Dark colors");
     AppendMenuW(view, MF_STRING, ID_GREEN, L"Gr&een screen colors");
+    AppendMenuW(opt, MF_POPUP, (UINT_PTR)rate, L"&Maximum reading rate");
+    AppendMenuW(opt, MF_SEPARATOR, 0, NULL);
     AppendMenuW(opt, MF_STRING, ID_REMPOS, L"Remember window &position");
     AppendMenuW(opt, MF_STRING, ID_AUTOCON, L"&Auto-connect to last port");
     AppendMenuW(opt, MF_STRING, ID_REMGRAPH, L"Remember &graph on/off");
@@ -690,6 +702,7 @@ static void refreshMenu() {
     check(ID_REMPOS, cfg.rememberPos); check(ID_LOG, cableLogOn); check(ID_AUTOCON, cfg.autoConnect); check(ID_REMGRAPH, cfg.rememberGraph);
     for (int i = 0; i < 5; i++) check(ID_TRANS + i, cfg.transparency == TRANS[i]);
     for (int i = 0; i < 3; i++) check(ID_OUTLINE + i, cfg.outline == i);
+    for (int i = 0; i < NRATES; i++) check(ID_RATE + i, cfg.rate == RATES[i]);
     for (int i = 0; i < NSPANS; i++) check(ID_SPAN + i, cfg.span == SPANS[i]);
 }
 static void contextMenu(int x, int y) {
@@ -705,6 +718,7 @@ static void command(int id) {
     if (id >= ID_PORT && id < ID_PORT + (int)portIds.size()) { connectTo(std::wstring(portIds[id - ID_PORT])); return; }
     if (id >= ID_TRANS && id < ID_TRANS + 5) cfg.transparency = TRANS[id - ID_TRANS];
     else if (id >= ID_OUTLINE && id < ID_OUTLINE + 3) cfg.outline = id - ID_OUTLINE;
+    else if (id >= ID_RATE && id < ID_RATE + NRATES) pollMs = cfg.rate = RATES[id - ID_RATE];
     else if (id >= ID_SPAN && id < ID_SPAN + NSPANS) cfg.span = SPANS[id - ID_SPAN];
     else switch (id) {
         case ID_GRAPH: cfg.graph = !cfg.graph; updateTimer(); break;
