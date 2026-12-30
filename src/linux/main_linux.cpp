@@ -657,7 +657,7 @@ static bool pickColor(Rgb& c) {
 
 static void changeWebPort() {
     bool ok = false;
-    const int port = QInputDialog::getInt(win, "OBS web port", "Port of the page for the OBS Browser source:", webPortNow, 1024, 65535, 1, &ok);
+    const int port = QInputDialog::getInt(win, "Web port", "Port of the page for the OBS Browser source:", webPortNow, 1024, 65535, 1, &ok);
     if (!ok || (port == webPortNow && web.port)) return;
     const int old = webPortNow;
     web.stop();
@@ -779,7 +779,7 @@ static void buildMenus(Main* w, MeterView* d) {
     addAct(opt, "&Auto-connect to last port", ID_AUTOCON, true);
     addAct(opt, "Remember &graph on/off", ID_REMGRAPH, true);
     opt->addSeparator();
-    addAct(opt, "OBS &web port...", ID_WEBPORT);
+    addAct(opt, "&Web port...", ID_WEBPORT);
     addAct(help, "Uni-T Display, version " APP_VERSION, ID_VERSION);
     addAct(help, "&Supported Uni-T devices...", ID_DEVICES);
     help->addSeparator();

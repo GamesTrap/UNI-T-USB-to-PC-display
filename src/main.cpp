@@ -665,7 +665,7 @@ static void buildMenu() {
     AppendMenuW(opt, MF_STRING, ID_AUTOCON, L"&Auto-connect to last port");
     AppendMenuW(opt, MF_STRING, ID_REMGRAPH, L"Remember &graph on/off");
     AppendMenuW(opt, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(opt, MF_STRING, ID_WEBPORT, L"OBS &web port...");
+    AppendMenuW(opt, MF_STRING, ID_WEBPORT, L"&Web port...");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)portMenu, L"&Connection");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)view, L"&View");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)opt, L"&Options");
@@ -741,7 +741,7 @@ static int askWebPort() {
     };
     w32(DS_MODALFRAME | DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU); w32(0);
     w16(4); w16(0); w16(0); w16(214); w16(66); // 4 items, position, size (dialog units)
-    w16(0); w16(0); str(L"OBS web port");     // no menu, default class, title
+    w16(0); w16(0); str(L"Web port");     // no menu, default class, title
     w16(9); str(L"Segoe UI");
     item(SS_LEFT, 8, 8, 198, 10, (WORD)-1, 0x0082, L"Port of the page for the OBS Browser source:");
     item(WS_TABSTOP | WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL, 8, 22, 60, 14, IDC_WEBPORT, 0x0081, L"");
