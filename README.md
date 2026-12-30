@@ -16,4 +16,4 @@ In REL mode the meter sends the actual value, not the difference shown on its sc
 `src/web.h` serves the overlay at http://127.0.0.1:6161/ (`/meter` and `/graph` show one panel) for an OBS Browser source.
 The port can be changed in `Options` > `Web port...` (saved as `Port` under `[WEB]`); it takes effect at once, and the old address stops answering.
 It listens on this computer only. `tests/web_test.js` opens those pages in Chromium.
-![Alt text describing the screenshot](preview.jpg)
+![Preview screenshot of the programs user interface](preview.png)
