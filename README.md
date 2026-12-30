@@ -14,3 +14,5 @@ In REL mode the meter sends the actual value, not the difference shown on its sc
 `src/web.h` serves the overlay at http://127.0.0.1:6161/ (`/meter` and `/graph` show one panel) for an OBS Browser source.
 It listens on this computer only. `tests/web_test.js` opens those pages in Chromium.
 ![Alt text describing the screenshot](preview.jpg)
+
+Linux: see [README-linux.md](README-linux.md).
